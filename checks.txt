@@ -1,0 +1,179 @@
+{
+portrait(.5)
+function start(n=1,z=32){
+ resetGame();P.x=6.4;P.z=z;P.yaw=0;P.pitch=0;P.hp=P.maxhp=200
+ total=n;waiting=n;nextSpawn=100;rideAt=150
+ for(let i=0;i<n;i++){
+ spawn()
+ let e=enemies[i];e.x=P.x;e.z=P.z-2.7-i*2.25;e.hp=e.max=999;e.kind=0;e.speed=0;e.flank=false;e.attack=100;animate(e,.1,0,0)
+ }
+ tick(.021);route();P.switch=0
+}
+function trigger(id){equip(id);P.switch=P.ready=0;P.aim=0
+ let f=targetPoint(enemies[0]);gameCam.lookAt(f.x,f.y,f.z)
+ fire();viewWeapon(.016)}
+function advance(s){
+ for(let t=0;t<s&&mode==='play';t+=.0167)tick(.0167)
+}
+for(let a of arsenal){
+ start(6)
+ let e=enemies[0];trigger(a.id)
+ advance(a.id===9?2.52:a.id===17?2.67:1.2)
+ viewWeapon(.016)
+ console.log('İsabet',a.id,a.name)
+ assert(Number.isFinite(P.recoil)&&Number.isFinite(grip.rotation.x))
+ assert(e.hp<999,'missed '+a.name)
+}
+start(2);let [a,b]=enemies
+let head=a.rig.head.localToWorld(V(0,.1,0))
+let h=trace(gameCam.position,head.sub(gameCam.position).normalize(),15)
+assert(h.head&&h.hit===a)
+damage(a,40,true);assert(a.hp<=919);assert($('pop').textContent)
+let l=a.rig.knees[1].localToWorld(V(0,-.23,.01))
+let result=trace(gameCam.position,l.sub(gameCam.position).normalize(),10);console.log('part',result.part);assert(result.part.startsWith('l'))
+damage(a,36,false,false,result.part);advance(.52);assert(a.crawl&&!a.limbs[3]);assert(a.rig.head.getWorldPosition(V()).y<1.05)
+damage(b,36,false,false,'a0');assert(!b.rig.arms[0].visible)
+start();trigger(2);advance(.31);assert(enemies[0].slip>0);trigger(11);advance(.23);assert(zones.some(q=>q.hot>time))
+start();trigger(15);assert(enemies[0].ice>0);trigger(0);assert.equal(enemies[0].ice,0)
+start();let e=enemies[0];e.flank=true;e.x=P.x;e.z=P.z+1;e.attack=0;e.speed=4.54;advance(.08)
+assert(e.retreat>0);assert(P.hp<200);advance(.78);assert(dist(P,e)>4)
+start();P.cash=400;for(let i=0;i<arsenal.length;i++)equip(i);assert(P.slots[8]===8);inventory(14);moveToSlot(3);assert(P.slots[3]===14);inventory(5);moveToSlot(3);assert(P.slots[5]===14);assert(P.slots[3]===5);takeSelected();assert(P.weapon===5)
+start();P.cash=1000;P.pitch=-.56;P.hp=100;toggleBuild();advance(.18);viewWeapon(.02)
+for(let i=0;i<4;i++){P.plan=i;P.yaw=i*PI/2;let {p,free}=planPos();console.log(plans[i].name,p.toArray(),free);assert(free);P.ready=0;placePlan()}
+assert.equal(P.cash,670)
+assert.equal(deployments.length,4)
+advance(.45);assert(P.hp>100);assert(enemies[0].hp<999)
+start();keys.add('KeyW');keys.add('Space');keys.add('ShiftLeft');advance(2.46);console.log('hops',P.hops,hypot(P.vx,P.vz));assert(P.hops>=3&&hypot(P.vx,P.vz)>10)
+start();sendRide();assert(ride.alive);let old=P.hp;advance(3.2);assert(P.hp<old);assert(!ride||ride.hit);advance(1.46);assert(!ride)
+start();sendRide();let projected=trace(gameCam.position,targetPoint(ride).sub(gameCam.position).normalize(),45)
+if(projected.part==='bike')damage(projected.hit,29);else killRide()
+assert(ride.dead);advance(2.55);assert(!ride)
+start(4);for(let e of enemies)damage(e,1600)
+advance(1.9);assert(!active&&mode==='cards');$('i0').onclick();advance(10.1);assert(!active&&wave===1)
+startWave();assert(wave===2&&active)
+console.log("Silah ve dalga kontrolleri geçti.")
+}
+{
+portrait(.3);resetGame();route()
+console.log('ground',network.length,'inaccessible nodes',network.filter(n=>!isFinite(n.dist)).length)
+let fails=[]
+for(let [x,z] of [[P.x,P.z],[3,-23],[16,-17],[25,46],[-33,43],[-42,-44],[65,6],[8,78],[-68,7],[-13,6],[-8,-5],[40,-31],[-22,21]]){
+ let dest=nearest({x,z})
+ P.x=dest.x;P.z=dest.z;time+=2;route()
+ for(let g of gates){
+ let node=nearest(g);if(!isFinite(node.dist)){fails.push([x,z,g,'unreachable']);continue}
+ if(!enemies.length)spawn()
+ let e=enemies[0];e.x=node.x;e.z=node.z;e.flank=false;e.attack=1e5;e.speed=5
+ let last=null,count=0
+ for(let t=0;t<2100&&dist(e,P)>1.63;t++){
+ updateEnemy(e,.021)
+ let k=(e.x.toFixed(3)+','+e.z.toFixed(3))
+ if(k===last)count++;else count=0
+ if(count>10)break;last=k
+ }
+ if(dist(e,P)>1.63)fails.push([x,z,g.x,g.z,e.x,e.z,nearest(e).dist,chaseStep(e).x,chaseStep(e).z])
+ }
+}
+assert.equal(fails.length,0);console.log('208 rota geçti.')
+
+}
+
+{
+ function key(code){
+ hooks.keydown({code,preventDefault(){}})
+ hooks.keyup({code})
+ }
+ function frames(n){
+ for(let i=0;i<n&&mode==='play';i++)tick(.016667)
+ }
+ function finite(){
+ for(let g of [scene,stage,handsScene]){g.updateMatrixWorld(true);g.traverseVisible(o=>assert(o.matrixWorld.elements.every(Number.isFinite)))}
+ }
+ mainPage()
+ assert.equal(mode,'title')
+ $('how').click();assert.equal(mode,'how')
+ $('go').click();assert.equal(mode,'play');assert(!P.freeMode);frames(40)
+ assert.equal(P.cash,220)
+ P.x=MKT.x-1;P.z=MKT.z+3;P.yaw=0;frames(2);assert.equal(shopKey,'guns')
+ key('KeyE');assert.equal(mode,'shop');assert(caption.includes('Murat'));assert(overlay.innerHTML.includes('Döner Testere'))
+ $('i2').click();assert.equal(P.weapon,2);assert.equal(mode,'play');assert.equal(P.cash,140)
+ P.x=MKT.x+.92;frames(2);assert.equal(shopKey,'skills')
+ key('KeyE');assert(caption.includes('Çay'));$('i2').click();assert.equal(P.maxhp,125);key('KeyE');assert.equal(mode,'play')
+ key('Tab');assert.equal(mode,'inventory');$('weapon2').click();key('Digit9');key('Tab')
+ assert.equal(P.slots[8],2);key('Digit1');assert.equal(P.weapon,0)
+ key('Digit9');assert.equal(P.weapon,2)
+ hooks.wheel({deltaY:-1});assert.equal(P.weapon,0)
+ key('KeyM');assert.equal(mode,'map');key('KeyM');assert.equal(mode,'play')
+ key('KeyB');frames(14);assert(P.build);key('Digit4');assert.equal(P.plan,3);hooks.mousedown({button:2});assert.equal(P.plan,0)
+ key('KeyB');assert(!P.build);frames(24)
+ let ammo=P.ammo[0];hooks.mousedown({button:0});hooks.mouseup({button:0});assert.equal(P.ammo[0],ammo-1)
+ key('KeyR');frames(88);assert.equal(P.ammo[0],cap(0))
+ key('KeyP');assert.equal(mode,'pause');$('adjust').click();assert.equal(mode,'options')
+ key('Escape');key('KeyP');assert.equal(mode,'play')
+ P.lastHit=-10;hurt(1000);assert.equal(mode,'dead');$('again').click();assert.equal(P.hp,100)
+ frames(4);assert.equal(P.owned.length,1);assert.equal(zones.length+deployments.length,0)
+ key('Escape');$('exit').click();$('yes').click();assert.equal(mode,'title')
+ $('sandbox').click();frames(2);assert.equal(P.owned.length,23);assert(P.freeMode)
+ let marks=meta.marks,high=meta.best
+ finishWave();assert.equal(meta.marks,marks);assert.equal(meta.best,high)
+ finite();mainPage();resetGame(true);frames(2)
+ enemies[0].x=20;enemies[0].z=30;animate(enemies[0],.2,0,0)
+ sendRide();assert(ride?.alive);let dir=targetPoint(ride).sub(gameCam.position).normalize(),hit=trace(gameCam.position,dir,56)
+ assert.equal(hit.part,'bike');damage(hit.hit,36);frames(29);assert(ride.bike.rotation.z>.91);frames(132);assert(!ride)
+ finite();console.log('Menü, alışveriş, kısayollar, kurye ve yeniden başlatma geçti.')
+}
+{
+ let html=fs.readFileSync(documentPath,'utf8')
+ assert(!html.includes('src="game.js"'));assert(!html.includes('src="https:'))
+ for(let id of ['start','sandbox','radar','overlay','quick','iconStyles','view','hit','reticle','error'])assert(html.includes('id="'+id+'"'))
+ for(let name of Object.keys(words)){
+ let data=clips[name];assert.ok(data)
+ let b=Buffer.from(data.split(',')[1],'base64')
+ assert(b.length>3100)
+ if(b.toString('ascii',0,3)==='ID3'){
+ let i=10;for(let j=6;j<10;j++)i+=b[j]*128**(9-j)
+ let count=0
+ while(i<b.length){
+ let n=b[i+2],r=[44100,48000,32000][(n>>2)&3],kbps=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320][n>>4]
+ assert(b[i]===255&&(b[i+1]&0xfe)===250)
+ i+=Math.floor(144000*kbps/r)+((n>>1)&1);count++
+ }
+ assert.equal(i,b.length);assert(count>14)
+ console.log(name,count,'MP3')
+ }else{
+ let i=0
+ while(i<b.length){
+ assert.equal(b.toString('ascii',i,i+4),'OggS')
+ let end=27+i+b[i+26];for(let j=0;j<b[i+26];j++)end+=b[27+i+j]
+ const crc=b.readUInt32LE(i+22);b.writeUInt32LE(0,i+22)
+ let sum=0
+ for(let j=i;j<end;j++){sum^=b[j]<<24;for(let a=0;a<8;a++)sum=(sum<<1)^((sum>>>31)?0x04c11db7:0)}
+ assert.equal(sum>>>0,crc);i=end
+ }
+ assert.equal(i,b.length);console.log(name,'Ogg')
+ }
+ }
+ assert.equal(icons.length,24)
+ console.log("Paket ve ses kontrolleri geçti.")
+}
+
+{
+ resetGame()
+ let marks=meta.marks,cleared=0,hasBoss=false
+ for(let i=0;i<5;i++){
+ if(i)startWave()
+ assert.equal(wave,i+1)
+ for(let j=0;j<1400&&(active||P.cards||orbs.length);j++){
+ if(mode==='cards'){$('i0').click();continue}
+ assert.equal(mode,'play')
+ tick(.02)
+ for(let e of enemies)if(canTarget(e)){
+ if(e.boss)hasBoss=true
+ damage(e,2000,true)
+ }
+ }
+ assert(!active&&orbs.length===0);assert.equal(waveKills,total);cleared++
+ }
+ assert.equal(cleared,5);assert(hasBoss);assert.equal(meta.marks,marks+5)
+ console.log('5 dalga, ilk bölüm sonu düşmanı, kart ve rozet kontrolleri geçti.')
+}
