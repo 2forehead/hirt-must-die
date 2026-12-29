@@ -1,0 +1,40 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Son Teneffüs • Erzincan Dörtyol</title><link rel="stylesheet" href="style.css"><style id="iconStyles"></style></head>
+<body><canvas id="view"></canvas>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="play" viewBox="0 0 24 24"><path d="M5 2L22 12 5 22Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M8 6h8c4 0 5 4 6 11q-1 5-6-1H8q-5 6-6 1C3 10 4 6 8 6ZM6 11h4m-2-2v4m7-1h.4M18 10h.4"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3H18V9Q18 15 12 16Q6 15 6 9ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 16V20M7 21H17"/></symbol>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/></symbol>
+<symbol id="off" viewBox="0 0 24 24"><path d="M3 9H7L12 4V20L7 15H3ZM16 9L22 15M22 9L16 15"/></symbol>
+<symbol id="screen" viewBox="0 0 24 24"><path d="M3 8V3H8M16 3H21V8M3 16V21H8M16 21H21V16"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M10 2h4l.7 2.7 2 .9L19 4.4l2.5 3.4-1.7 2.3v3.7l1.7 2.3-2.5 3.4-2.3-1.2-2 .9L14 22h-4l-.7-2.8-2-.9L5 19.5l-2.5-3.4 1.7-2.3v-3.7L2.5 7.8 5 4.4l2.3 1.2 2-.9Z"/></symbol>
+<symbol id="pin" viewBox="0 0 32 32"><path d="M16 30Q5 19 5 12a11 11 0 1 1 22 0Q27 19 16 30Z"/><circle cx="16" cy="12" r="4"/></symbol><symbol id="school" viewBox="0 0 32 32"><path d="M2 29h28M5 28V14l11-7 11 7v14M12 28v-7h8v7M16 7V2h8l-1 2 1 1h-8M8 16h1m14 0h1M8 21h1m14 0h1"/><circle cx="16" cy="14.5" r="2"/></symbol>
+<symbol id="cap" viewBox="0 0 24 24"><path d="M1 9L12 4 23 9 12 14ZM6 12v5q6 5 12 0v-5M22 10v7"/></symbol>
+</defs></svg>
+<section id="title">
+<div class="inkwash"></div><div class="dots"></div>
+<div class="schoolname"><svg><use href="#pin"/></svg>ERZİNCAN  •  DÖRTYOL</div>
+<div class="tools"><button id="mute" aria-label="Ses" title="Sesi aç veya kapat"><svg><use href="#vol"/></svg></button><button id="settings" aria-label="Ayarlar" title="Ayarlar"><svg><use href="#gear"/></svg></button><button id="full" aria-label="Tam ekran" title="Tam ekran"><svg><use href="#screen"/></svg></button></div>
+<div class="menu">
+<h1><span>SON<svg viewBox="0 0 114 97" class="zap"><path fill="#ffbf18" d="M7 59 29 3 54 10 19 64ZM28 69 94 20 104 43 34 78ZM38 85 96 69 92 92 37 94Z"/></svg></span><span>TENEFFÜS</span></h1>
+<div class="buttons">
+<button id="start" class="main"><svg><use href="#play"/></svg>OYUNA BAŞLA</button>
+<button id="how"><svg><use href="#pad"/></svg>NASIL OYNANIR?</button>
+<button id="sandbox"><svg><use href="#trophy"/></svg>SERBEST MOD <small>23 SİLAH</small></button>
+<button id="meta"><svg><use href="#cap"/></svg>KALICI GÜÇLER <small id="badges"></small></button>
+</div>
+</div>
+<div class="speech">BAK HELE<br>GARDAŞ!</div>
+<div class="record"><svg><use href="#trophy"/></svg>REKOR <b id="best">0 DALGA</b></div>
+</section>
+<div id="hud" hidden>
+<div id="splash"></div><div id="flash"></div>
+<div id="top"><label id="wave"></label><b id="enemy"></b></div>
+<canvas id="radar" width="320" height="320"></canvas><div id="floor"></div>
+<div id="health"><div><b id="hp"></b><span id="cash"></span></div><div class="bar"><i id="hpBar"></i></div><div id="level"></div><div class="bar xp"><i id="xpBar"></i></div></div>
+<div id="ammo"></div><div id="reticle"><i></i><i></i><i></i><i></i></div><div id="hit">×</div>
+<div id="pop"></div><div id="quick"></div><div id="toolsHint"></div><div id="toast"></div><div id="sub"></div><div id="prompt"></div><div id="inter"></div>
+</div><div id="overlay" hidden></div><div id="error" hidden></div>
+<script>window.onerror=(m,u,l)=>{let e=document.getElementById('error');e.hidden=false;e.textContent='Oyun hatası • '+m+' ('+l+')'}</script>
+<script src="game.js"></script></body></html>
+
