@@ -1021,7 +1021,7 @@ function refill(){
 }
 function levelXP(n){
  P.xp+=n
- while(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need+=24;P.cards++}
+ while(P.xp>=P.need){P.xp-=P.need;P.lv++;P.need+=12;P.cards++}
 }
 function notify(msg,d=1.8){$('toast').textContent=msg;notifyTime=time+d}
 function inBox(x,z,o,r=0){return o.rounded?(x-o.x)**2+(z-o.z)**2<(o.w+r)**2:abs(x-o.x)<o.w+r&&abs(z-o.z)<o.d+r}
@@ -1484,7 +1484,7 @@ function resetGame(freeMode=false){
  for(let q of shots)q.o.removeFromParent()
  for(let o of orbs)o.gem.removeFromParent()
  P={x:-20.55,z:29.1,vx:0,vz:0,hops:0,build:false,plan:0,armorUntil:0,slots:[0,null,null,null,null,null,null,null,null],y:0,ey:0,jump:0,vy:0,yaw:-.438,pitch:.028,walk:0,move:0,foot:1,aim:0,recoil:0,sway:0,shake:0,
- hp:100+meta.body*10,maxhp:100+meta.body*10,cash:220+meta.wallet*20,lv:1,xp:0,need:56,cards:0,bonus:{},weapon:0,owned:[0],ammo:arsenal.map(a=>a.mag),
+ hp:100+meta.body*10,maxhp:100+meta.body*10,cash:220+meta.wallet*20,lv:1,xp:0,need:28,cards:0,bonus:{},weapon:0,owned:[0],ammo:arsenal.map(a=>a.mag),
  since:1,switch:.57,reload:0,ready:.21,lastHit:-10,hit:0}
  goal=null;lastRoute=0;shopKey='';time=0;voiceEnd=0;nextVoice=0;nextHeal=0;bocekTime=10;wave=frags=waveKills=total=waiting=0;active=false;orbs=[];shots=[];enemies=[];fx=[]
  P.freeMode=freeMode===true
