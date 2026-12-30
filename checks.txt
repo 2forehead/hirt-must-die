@@ -1,8 +1,8 @@
 {
 portrait(.5)
 function start(n=1,z=32){
- resetGame();P.x=6.4;P.z=z;P.yaw=0;P.pitch=0;P.hp=P.maxhp=200
- total=n;waiting=n;nextSpawn=100;rideAt=150
+ resetGame();startRunAfterBriefing();P.x=6.4;P.z=z;P.yaw=0;P.pitch=0;P.hp=P.maxhp=1000
+ total=n;waiting=n;nextSpawn=100;rideAt=150;truckAt=1e9
  for(let i=0;i<n;i++){
  spawn()
  let e=enemies[i];e.x=P.x;e.z=P.z-2.7-i*2.25;e.hp=e.max=999;e.kind=0;e.speed=0;e.flank=false;e.attack=100;animate(e,.1,0,0)
@@ -15,10 +15,11 @@ function trigger(id){equip(id);P.switch=P.ready=0;P.aim=0
 function advance(s){
  for(let t=0;t<s&&mode==='play';t+=.0167)tick(.0167)
 }
+assert.equal(arsenal.length,38)
 for(let a of arsenal){
  start(6)
  let e=enemies[0];trigger(a.id)
- advance(a.id===9?2.52:a.id===17?2.67:1.2)
+ advance(a.id===9?2.52:a.id===17?2.67:a.id===37?4.3:a.id>=35?3.6:1.2)
  viewWeapon(.016)
  console.log('İsabet',a.id,a.name)
  assert(Number.isFinite(P.recoil)&&Number.isFinite(grip.rotation.x))
@@ -29,6 +30,13 @@ let head=a.rig.head.localToWorld(V(0,.1,0))
 let h=trace(gameCam.position,head.sub(gameCam.position).normalize(),15)
 assert(h.head&&h.hit===a)
 damage(a,40,true);assert(a.hp<=919);assert($('pop').textContent)
+// Headshot + Critical Hit (3.6x Super Crit)
+let hpBeforeCrit=a.hp
+damage(a,50,true,false,'head',false,true)
+assert.equal(a.hp,hpBeforeCrit-Math.ceil(50*2*1.8))
+assert.equal(P.superCrit,true)
+refresh();assert.equal($('hit').textContent,'✕')
+
 let l=a.rig.knees[1].localToWorld(V(0,-.23,.01))
 let result=trace(gameCam.position,l.sub(gameCam.position).normalize(),10);console.log('part',result.part);assert(result.part.startsWith('l'))
 damage(a,36,false,false,result.part);advance(.52);assert(a.crawl&&!a.limbs[3]);assert(a.rig.head.getWorldPosition(V()).y<1.05)
@@ -36,25 +44,256 @@ damage(b,36,false,false,'a0');assert(!b.rig.arms[0].visible)
 start();trigger(2);advance(.31);assert(enemies[0].slip>0);trigger(11);advance(.23);assert(zones.some(q=>q.hot>time))
 start();trigger(15);assert(enemies[0].ice>0);trigger(0);assert.equal(enemies[0].ice,0)
 start();let e=enemies[0];e.flank=true;e.x=P.x;e.z=P.z+1;e.attack=0;e.speed=4.54;advance(.08)
-assert(e.retreat>0);assert(P.hp<200);advance(.78);assert(dist(P,e)>4)
+assert(e.retreat>0);assert(P.hp<1000);advance(.78);assert(dist(P,e)>4)
 start();P.cash=400;for(let i=0;i<arsenal.length;i++)equip(i);assert(P.slots[8]===8);inventory(14);moveToSlot(3);assert(P.slots[3]===14);inventory(5);moveToSlot(3);assert(P.slots[5]===14);assert(P.slots[3]===5);takeSelected();assert(P.weapon===5)
-start();P.cash=1000;P.pitch=-.56;P.hp=100;toggleBuild();advance(.18);viewWeapon(.02)
-for(let i=0;i<4;i++){P.plan=i;P.yaw=i*PI/2;let {p,free}=planPos();console.log(plans[i].name,p.toArray(),free);assert(free);P.ready=0;placePlan()}
-assert.equal(P.cash,670)
-assert.equal(deployments.length,4)
-advance(.45);assert(P.hp>100);assert(enemies[0].hp<999)
+
+// Expanded 8 buildable traps & turrets + higher prices + 1000 HP scaled Şifa Çeşmesi (+80 HP)
+start();P.cash=5000;P.pitch=-.56;P.hp=500;toggleBuild();advance(.18);viewWeapon(.02)
+assert.equal(plans.length,8)
+const trapPrices=[550,280,420,500,780,950,460,620]
+let spent=0
+for(let i=0;i<8;i++){
+ assert.equal(plans[i].price,trapPrices[i])
+ P.plan=i;P.yaw=i*TAU/8
+ let {p,free}=planPos();console.log(plans[i].name,p.toArray(),free)
+ assert(free,'plan not free: '+plans[i].name)
+ P.ready=0;placePlan();spent+=trapPrices[i]
+}
+assert.equal(P.cash,5000-spent)
+assert.equal(deployments.length,8)
+advance(.45);assert(P.hp>=580,'Şifa Çeşmesi +80 HP');assert(enemies[0].hp<999)
+// Zıplatan Mancınık Tuzağı sky-launch check
+start(1);P.cash=2000;P.pitch=-.56;toggleBuild();P.plan=6;P.ready=0;placePlan()
+let mp=deployments[0].o.position;enemies[0].x=mp.x+.4;enemies[0].z=mp.z+.4
+advance(.35);assert(enemies[0].launched&&enemies[0].y>1.5,'Mancınık launch')
+
 start();keys.add('KeyW');keys.add('Space');keys.add('ShiftLeft');advance(2.46);console.log('hops',P.hops,hypot(P.vx,P.vz));assert(P.hops>=3&&hypot(P.vx,P.vz)>10)
-start();sendRide();assert(ride.alive);let old=P.hp;advance(3.2);assert(P.hp<old);assert(!ride||ride.hit);advance(1.46);assert(!ride)
+
+// Kurye overhaul: ram, kill, stuttering voice, frequent 13-20s respawn
+start();sendRide();assert(ride.alive);assert(caption.includes('P-p-paramı'))
+let old=P.hp;advance(3.2);assert(P.hp<old);assert(!ride||ride.hit);advance(1.46);assert(!ride)
 start();sendRide();let projected=trace(gameCam.position,targetPoint(ride).sub(gameCam.position).normalize(),45)
 if(projected.part==='bike')damage(projected.hit,29);else killRide()
 assert(ride.dead);advance(2.55);assert(!ride)
+let kuryeGap=rideAt-time;assert(kuryeGap>=12.5&&kuryeGap<=20.5,'Kurye respawn 13-20s: '+kuryeGap)
+
+// 2-Second Final-Kill Slow-Motion + Wave transition (Wave 2 = 70 hırts)
 start(4);for(let e of enemies)damage(e,1600)
-advance(1.9);assert(!active&&mode==='cards');$('i0').onclick();advance(10.1);assert(!active&&wave===1)
-startWave();assert(wave===2&&active)
-console.log("Silah ve dalga kontrolleri geçti.")
+assert.equal(slowMo,2.0);assert.equal(timeScale,.22)
+advance(1.0);assert(active&&slowMo>.5&&!$('slowmoBanner').hidden)
+advance(2.2);assert(!active&&slowMo===0&&timeScale===1)
+// XP curve starts at 110 (4 hırts = 32 XP -> no premature level-up yet!)
+assert.equal(wave,1);assert.equal(P.lv,1)
+startWave();assert(wave===2&&active&&total===70)
+console.log("Silah, tuzak, kurye, ağır çekim ve dalga kontrolleri geçti.")
 }
 {
-portrait(.3);resetGame();route()
+// Round 1 + Round 2 dedicated feature suite
+function clearArena(n=0){
+ resetGame();startRunAfterBriefing();P.x=6.4;P.z=32;P.yaw=0;P.pitch=0
+ total=Math.max(1,n);waiting=0;nextSpawn=1e9;rideAt=1e9;truckAt=1e9
+ for(let i=0;i<n;i++){
+  let e=spawn('hirt',{x:P.x,z:P.z-2.7-i*2.2});e.hp=e.max=999;e.speed=0;e.flank=false;e.attack=100
+ }
+ tick(.02);P.switch=0
+}
+function step(s){for(let t=0;t<s&&mode==='play';t+=.0167)tick(.0167)}
+
+// 1. Paused Controls Briefing on Start + HP 1000->100 + Wave 50+20
+resetGame()
+assert.equal(mode,'briefing');assert.equal(active,false);assert($('hud').hidden)
+assert(overlay.innerHTML.includes('beginRun')&&overlay.innerHTML.includes('Tekme'))
+$('beginRun').click()
+assert.equal(mode,'play');assert.equal(active,true);assert.equal(wave,1);assert.equal(total,50)
+assert.deepEqual([1,2,3,4,5,6].map(w=>waveTotal(w)),[50,70,90,110,130,150])
+assert.equal(P.hp,1000);assert.equal(P.maxhp,1000)
+refresh();assert.equal($('hp').textContent,'✚ 100')
+P.hp=735;refresh();assert.equal($('hp').textContent,'✚ 74')
+P.hp=0;refresh();assert.equal($('hp').textContent,'✚ 0')
+
+// 2. Cajun Corner Tank strictly every 3rd wave + Increased Dilenci frequency
+for(let w=1;w<=6;w++){
+ resetGame();startRunAfterBriefing();wave=w;total=waveTotal(w);waiting=total;cajunSpawnedThisWave=false
+ let cajuns=0,dilencis=0
+ for(let s=0;s<total;s++){
+  let role=chooseRole(s)
+  if(role==='cajun'){cajuns++;cajunSpawnedThisWave=true}
+  if(role==='dilenci')dilencis++
+ }
+ assert.equal(cajuns,w%3===0?1:0,'Cajun strictly wave%3===0 on wave '+w)
+ if(w===1)assert(dilencis>=5,'Increased Dilenci frequency on wave 1: '+dilencis)
+}
+
+// 3. 3x Exponential XP Curve (110 -> 330 -> 990 -> 2970) + XP Draft Weapon Unlock
+clearArena(1)
+assert.equal(P.need,110)
+levelXP(110);assert.equal(P.lv,2);assert.equal(P.need,330)
+levelXP(330);assert.equal(P.lv,3);assert.equal(P.need,990)
+levelXP(990);assert.equal(P.lv,4);assert.equal(P.need,2970)
+showCards();assert(overlay.innerHTML.includes('YENİ SİLAH'),'XP Draft must offer unowned weapons')
+
+// 4. Finite Reserve Ammo + Simitçi Ammo-Only Shop + Melee Dry Safety
+clearArena(1);equip(0);P.switch=0
+assert(P.reserve[0]>0&&P.reserve[0]===maxReserve(0))
+P.ammo[0]=0;P.reserve[0]=5;refill();step(2.0)
+assert.equal(P.ammo[0],5);assert.equal(P.reserve[0],0)
+P.ammo[0]=0;P.reserve[0]=0;P.ready=0;fire();assert.equal(P.reload,0,'Must not reload with 0 reserve')
+equip(29);P.switch=0;P.ready=0;let tp29=targetPoint(enemies[0]);gameCam.lookAt(tp29.x,tp29.y,tp29.z);fire()
+assert(enemies[0].hp<999,'Melee works with empty firearm reserve')
+equip(0);P.ammo[0]=0;P.reserve[0]=0;P.cash=500;P.hp=600
+shop('guns');assert(overlay.innerHTML.includes('CEPHANE')&&!overlay.innerHTML.includes('Döner Testere'))
+assert(buyAmmoPack('current'));assert.equal(P.ammo[0],cap(0));assert.equal(P.reserve[0],maxReserve(0))
+assert(buyAmmoPack('belt'));assert(maxReserve(0)>arsenal[0].reserve)
+assert(buyAmmoPack('simit'));assert(P.hp>=950)
+
+// 5. Strict Single-Channel Non-Overlapping Voice System
+clearArena(1);stopAllVoices();time+=2.0
+speak('bak',1);let firstVoice=voice;assert(firstVoice)
+speak('sigara',1);assert.equal(voice,firstVoice,'Ambient must NOT interrupt active voice')
+time=voiceEnd+.5;speak('para',1);assert.equal(voice,firstVoice,'Ambient must obey 1.4s quiet gap')
+time=voiceEnd+1.5;speak('para',1);assert.notEqual(voice,firstVoice,'Ambient allowed after quiet gap')
+let prevVoice=voice;speak('cajun1',3);assert.notEqual(voice,prevVoice,'High prio replaces lower prio')
+
+// 6. Beylik 1 TL Coin auto-ricochet HS Super-Crit
+clearArena(2);equip(0);P.switch=P.ready=0;P.yaw=0;P.pitch=.25;tick(.016)
+tryAltFire();assert.equal(coins.length,1);step(.18)
+let cp=coins[0].pos.clone();gameCam.lookAt(cp.x,cp.y,cp.z);P.ready=0;fire()
+assert(enemies[0].hp<=999-200,'Coin HS super-crit');assert.equal(P.superCrit,true)
+
+// 7. Yerçekimi Maşası (HL2 Gravity Gun) grab & bowling strike
+clearArena(3);equip(23);P.switch=P.ready=0
+enemies[0].x=P.x;enemies[0].z=P.z-4.5;enemies[1].x=P.x;enemies[1].z=P.z-9.0
+tick(.016);let tp=targetPoint(enemies[0]);gameCam.lookAt(tp.x,tp.y,tp.z)
+tryAltFire();assert(enemies[0].grabbed&&P.gravHeld)
+step(.18);P.ready=0;fire();assert(!enemies[0].grabbed&&enemies[0].launched)
+step(.5);assert(enemies[1].hp<999,'Gravity Gun bowling launch should smash second hirt')
+
+// 8. Baklava Portal Silahı (Portal Gun) Blue + Orange + Player & Enemy Teleport
+clearArena(1);equip(24);P.switch=P.ready=0;P.pitch=-.7;P.yaw=0;tick(.016)
+fire();assert(portals.blue);P.yaw=PI;P.ready=0;tick(.016)
+tryAltFire();assert(portals.orange)
+let beforeZ=P.z;P.x=portals.blue.pos.x;P.z=portals.blue.pos.z;P.portalCD=0;step(.05)
+assert(Math.abs(P.z-portals.orange.pos.z)<2.6&&Math.abs(P.z-beforeZ)>1.5,'Player portal teleport')
+let pe=enemies[0];pe.x=portals.blue.pos.x;pe.z=portals.blue.pos.z;pe.y=0;pe.portalCD=0;step(.05)
+assert(hypot(pe.x-portals.orange.pos.x,pe.z-portals.orange.pos.z)<3.6,'Enemy portal teleport')
+
+// 9. Tau Semaver Topu Tau-Jump
+clearArena(1);equip(25);P.switch=P.ready=0;P.pitch=-1.2;tick(.016)
+tryAltFire();assert(P.vy>8,'Tau jump boost')
+
+// 10. Vergil's Katana (ID 29): Yargı Kesiği (8s dash + levitation + sheath execution!)
+clearArena(3);equip(29);P.switch=P.ready=0;P.yaw=0;P.pitch=0
+enemies[0].x=P.x;enemies[0].z=P.z-5;enemies[1].x=P.x+1.5;enemies[1].z=P.z-10;tick(.016)
+let z0=P.z;tryAltFire()
+step(1.2);assert(z0-P.z>8,'Vergil dash forward')
+step(7.4)
+assert(enemies[0].hp<700&&enemies[1].hp<700,'Vergil 8s Yargı Kesiği execution')
+
+// 10b. Preserved HırtMustDie.html User Mods (Tekir, Kon Büyüsü, Türksat, Kara Delik Semaveri, Halay Mendili)
+assert.equal(perks.length,13)
+assert(perks.some(p=>p[0]==='Kon Büyüsü'),'Kon Büyüsü perk preserved')
+assert.equal(arsenal[34].name,'Tekir Işın Tüfeği')
+assert.equal(arsenal[35].name,'Türksat Uydu Atışı')
+assert.equal(arsenal[36].name,'Kara Delik Semaveri')
+assert.equal(arsenal[37].name,'Halay Mendili')
+
+// 11. Q Kick + 3D Tumbling Ragdoll
+clearArena(2);enemies[0].x=P.x;enemies[0].z=P.z-2.2;tick(.016)
+hooks.keydown({code:'KeyQ',preventDefault(){}})
+assert(P.kickAnim>0&&enemies[0].hp<=999-95&&enemies[0].ragdoll>0,'Q Kick ragdoll')
+step(.5);assert(enemies[0].z<P.z-4.5,'Ragdoll flight distance')
+
+// 12. Zaman Saati (ID 30): 3.5s Time Stop + Simultaneous Knife Detonation
+clearArena(1);equip(30);P.switch=P.ready=0;enemies[0].speed=5
+let fx0=enemies[0].x,fz0=enemies[0].z;tryAltFire();assert(timeFreeze>3.0)
+let t30=targetPoint(enemies[0]);gameCam.lookAt(t30.x,t30.y,t30.z)
+P.ready=0;fire();P.ready=0;fire();step(1.0)
+assert.equal(enemies[0].x,fx0);assert.equal(enemies[0].z,fz0)
+let hpFrozen=enemies[0].hp;step(2.8);assert(timeFreeze<=0&&enemies[0].hp<hpFrozen,'Time Stop burst')
+
+// 13. Alevli Tespih Kırbacı (ID 31): Scorpion Pull
+clearArena(1);equip(31);P.switch=P.ready=0;enemies[0].x=P.x;enemies[0].z=P.z-12;tick(.016)
+let t31=targetPoint(enemies[0]);gameCam.lookAt(t31.x,t31.y,t31.z)
+tryAltFire();step(.45);assert(dist2(enemies[0],P)<4.5,'Scorpion pull')
+
+// 14. Karınca Rayı (ID 32): Shrink + Walk-Over Stomp-Kill + Balloon Pop
+clearArena(2);equip(32);P.switch=P.ready=0
+let t32=targetPoint(enemies[0]);gameCam.lookAt(t32.x,t32.y,t32.z)
+fire();assert(enemies[0].shrunk>0);step(.35);assert(enemies[0].rig.root.scale.x<.6)
+P.x=enemies[0].x;P.z=enemies[0].z;step(.1);assert(enemies[0].dead,'Shrink stomp-kill')
+P.x=6.4;P.z=32;P.ready=0;let t32b=targetPoint(enemies[1]);gameCam.lookAt(t32b.x,t32b.y,t32b.z)
+tryAltFire();step(1.3);assert(enemies[1].hp<700,'Balloon inflate pop')
+
+// 15. Hologram Çay Lazeri (ID 33): Decoy Lure + Orbital Tea Beam
+clearArena(1);equip(33);P.switch=P.ready=0;P.pitch=-.3;tick(.016)
+enemies[0].x=P.x+3;enemies[0].z=P.z-6;enemies[0].speed=4
+tryAltFire();assert(decoy&&decoy.life>2.5);step(3.6);assert(enemies[0].hp<750,'Orbital beam strike')
+
+// 16. NEVADA Girl + Simp Crowd + Coffee Throw
+clearArena(0);P.x=6.4;P.z=32;P.hp=1000
+let girl=spawn('nevada',{x:6.4,z:22}),simp=spawn('hirt',{x:6.4,z:18});simp.flank=false
+step(.4);assert.equal(simp.simping,true,'Hirt should simp behind NEVADA girl')
+girl.actionCd=0;step(1.6)
+assert(enemyShots.some(s=>s.kind==='coffee')||P.coffee>0,'NEVADA girl coffee throw')
+damage(girl,5000);step(.1);assert.equal(simp.simping,false,'Simp stops on girl death')
+
+// 17. Çok Uzun Kambur Dilenci Slap & Siyah Atletli Sprint
+clearArena(0);P.x=6.4;P.z=32;P.hp=1000;P.lastHit=-10
+let dil=spawn('dilenci',{x:6.4,z:30.8});dil.attack=0;step(.2)
+assert(P.hp<1000&&P.slap>0,'Dilenci slap')
+clearArena(0);let atl=spawn('atlet',{x:6.4,z:20}),hrt=spawn('hirt',{x:10.4,z:20})
+assert(atl.speed>hrt.speed*1.2,'Atlet sprint speed')
+
+// 18. Obez Cajun Corner Tank (HP 1500->2000->2500, 3.5s eat, -60% HS armor) + Muscular Boss Hırt + Human-Stacking + Hırt Kamyonu + Şahit Flee
+clearArena(0);P.x=6.4;P.z=32
+let tank=spawn('cajun',{x:6.4,z:18})
+assert.equal(tank.hp,1500);assert.equal(tank.max,1500)
+assert.equal(tank.aiState,'eat');assert(tank.rig.burger.visible);assert(tank.stateTimer>=3.0)
+// Still eating burger past 2.0s, transitions to L4D2 Tank rage after 3.5s
+step(2.2);assert.equal(tank.aiState,'eat');assert(tank.rig.burger.visible)
+step(1.5);assert(tank.aiState==='chase'||tank.aiState==='rip');assert(!tank.rig.burger.visible)
+tank.rockCd=0;step(1.3);assert(enemyShots.some(s=>s.kind==='rock')&&!$('bossBar').hidden)
+// 60% less damage taken from headshots (takes only 40% of headshot damage)
+let hp0=tank.hp;damage(tank,100,false,true);assert.equal(hp0-tank.hp,100,'Cajun body hit')
+let hp1=tank.hp;damage(tank,100,true,true);assert.equal(hp1-tank.hp,80,'Cajun headshot -60% armor (200*0.4=80)')
+let hp2=tank.hp;damage(tank,100,true,false,'head',false,true);assert.equal(hp2-tank.hp,144,'Cajun HS crit -60% armor (360*0.4=144)')
+// Subsequent Cajun Tank spawns scale +500 HP each time: 1500 -> 2000 -> 2500
+let tank2=spawn('cajun',{x:6.4,z:14});assert.equal(tank2.hp,2000);assert.equal(tank2.max,2000)
+let tank3=spawn('cajun',{x:6.4,z:10});assert.equal(tank3.hp,2500);assert.equal(tank3.max,2500)
+
+clearArena(0);let boss=spawn('boss',{x:6.4,z:18})
+assert(boss.boss&&boss.hp>=1400&&boss.rig.height>=2.5)
+
+clearArena(0);P.x=6.4;P.z=32
+let sA=spawn('hirt',{x:6.4,z:24}),sB=spawn('hirt',{x:6.7,z:24})
+sA.stackCd=0;sB.stackCd=0;sA.speed=0;sB.speed=0
+let stacked=false;for(let k=0;k<200;k++){updateStacks(.05);if(sA.stackBase||sB.stackBase){stacked=true;break}}
+assert(stacked,'Hırts stack');let topE=sA.stackBase?sA:sB,baseE=topE.stackBase
+tick(.05);damage(baseE,5000);tick(.05);assert(!topE.stackBase,'Stack tumbles on base death')
+
+clearArena(0);P.x=-20;P.z=26;waiting=20;total=20
+let tr=spawnTruck();assert(tr&&tr.state==='drive')
+let maxSeen=0,sawUnload=false,sawLeave=false
+for(let k=0;k<450;k++){tick(.05);if(truck?.state==='unload')sawUnload=true;if(truck?.state==='leave')sawLeave=true;if(enemies.length>maxSeen)maxSeen=enemies.length}
+assert(sawUnload&&maxSeen>=8&&(sawLeave||!truck),'Hırt Kamyonu unload & leave')
+
+clearArena(3);P.x=6.4;P.z=32
+for(let f of enemies){f.speed=4.2;f.z=26}
+let dBefore=dist2(enemies[0],P),fled=triggerSahitFlee(P)
+assert(fled===3&&enemies[0].flee>4.5&&caption.includes('şahit'))
+step(1.2);assert(dist2(enemies[0],P)>dBefore+2,'Şahit fleeing hirts run away')
+
+// 19. DOOM Zurna+Davul Music Toggle
+clearArena(1);assert.equal(musicMuted,false)
+hooks.keydown({code:'KeyO',preventDefault(){}});assert.equal(musicMuted,true)
+refresh();assert.equal($('musicPill').textContent,'♪ OFF')
+hooks.keydown({code:'KeyO',preventDefault(){}});assert.equal(musicMuted,false)
+refresh();assert.equal($('musicPill').textContent,'♪')
+
+console.log('Tüm Round 1 + Round 2 mekanik, düşman, silah, cephane, ses ve müzik kontrolleri geçti.')
+}
+{
+portrait(.3);resetGame();startRunAfterBriefing();route()
 console.log('ground',network.length,'inaccessible nodes',network.filter(n=>!isFinite(n.dist)).length)
 let fails=[]
 for(let [x,z] of [[P.x,P.z],[3,-23],[16,-17],[25,46],[-33,43],[-42,-44],[65,6],[8,78],[-68,7],[-13,6],[-8,-5],[40,-31],[-22,21]]){
@@ -92,40 +331,51 @@ assert.equal(fails.length,0);console.log('208 rota geçti.')
  mainPage()
  assert.equal(mode,'title')
  $('how').click();assert.equal(mode,'how')
- $('go').click();assert.equal(mode,'play');assert(!P.freeMode);frames(40)
+ $('go').click();assert.equal(mode,'briefing');$('beginRun').click()
+ assert.equal(mode,'play');assert(!P.freeMode);frames(40)
  assert.equal(P.cash,220)
+ // Simitçi Murat = Ammo-Only Shop
  P.x=MKT.x-1;P.z=MKT.z+3;P.yaw=0;frames(2);assert.equal(shopKey,'guns')
- key('KeyE');assert.equal(mode,'shop');assert(caption.includes('Murat'));assert(overlay.innerHTML.includes('Döner Testere'))
- $('i2').click();assert.equal(P.weapon,2);assert.equal(mode,'play');assert.equal(P.cash,140)
+ P.ammo[0]=5;P.reserve[0]=0
+ key('KeyE');assert.equal(mode,'shop');assert(caption.includes('Murat'));assert(overlay.innerHTML.includes('CEPHANE')&&!overlay.innerHTML.includes('Döner Testere'))
+ $('i0').click();assert.equal(P.ammo[0],cap(0));assert.equal(P.reserve[0],maxReserve(0));assert.equal(P.cash,175)
+ key('KeyE');assert.equal(mode,'play')
+ // Akıllı Çay Skill Shop
  P.x=MKT.x+.92;frames(2);assert.equal(shopKey,'skills')
- key('KeyE');assert(caption.includes('Çay'));$('i2').click();assert.equal(P.maxhp,125);key('KeyE');assert.equal(mode,'play')
+ key('KeyE');assert(caption.includes('Çay'));$('i2').click();assert.equal(P.maxhp,1250);assert.equal($('hp').textContent,'✚ 125');key('KeyE');assert.equal(mode,'play')
+ equip(2);equip(0)
  key('Tab');assert.equal(mode,'inventory');$('weapon2').click();key('Digit9');key('Tab')
  assert.equal(P.slots[8],2);key('Digit1');assert.equal(P.weapon,0)
  key('Digit9');assert.equal(P.weapon,2)
  hooks.wheel({deltaY:-1});assert.equal(P.weapon,0)
  key('KeyM');assert.equal(mode,'map');key('KeyM');assert.equal(mode,'play')
- key('KeyB');frames(14);assert(P.build);key('Digit4');assert.equal(P.plan,3);hooks.mousedown({button:2});assert.equal(P.plan,0)
+ key('KeyB');frames(14);assert(P.build);key('Digit4');assert.equal(P.plan,3);hooks.mousedown({button:2});assert.equal(P.plan,4);key('Digit8');assert.equal(P.plan,7);hooks.mousedown({button:2});assert.equal(P.plan,0)
  key('KeyB');assert(!P.build);frames(24)
- let ammo=P.ammo[0];hooks.mousedown({button:0});hooks.mouseup({button:0});assert.equal(P.ammo[0],ammo-1)
- key('KeyR');frames(88);assert.equal(P.ammo[0],cap(0))
+ let ammo=P.ammo[0],resBefore=P.reserve[0];hooks.mousedown({button:0});hooks.mouseup({button:0});assert.equal(P.ammo[0],ammo-1)
+ key('KeyR');frames(88);assert.equal(P.ammo[0],cap(0));assert.equal(P.reserve[0],resBefore-1)
  key('KeyP');assert.equal(mode,'pause');$('adjust').click();assert.equal(mode,'options')
  key('Escape');key('KeyP');assert.equal(mode,'play')
- P.lastHit=-10;hurt(1000);assert.equal(mode,'dead');$('again').click();assert.equal(P.hp,100)
+ P.lastHit=-10;hurt(2000);assert.equal(mode,'dead');$('again').click();assert.equal(mode,'briefing');$('beginRun').click()
+ assert.equal(P.hp,1000);refresh();assert.equal($('hp').textContent,'✚ 100')
  frames(4);assert.equal(P.owned.length,1);assert.equal(zones.length+deployments.length,0)
  key('Escape');$('exit').click();$('yes').click();assert.equal(mode,'title')
- $('sandbox').click();frames(2);assert.equal(P.owned.length,23);assert(P.freeMode)
+ $('sandbox').click();assert.equal(mode,'briefing');$('beginRun').click()
+ frames(2);assert.equal(P.owned.length,38);assert(P.freeMode);assert.equal(P.hp,2500);refresh();assert.equal($('hp').textContent,'✚ 250')
  let marks=meta.marks,high=meta.best
  finishWave();assert.equal(meta.marks,marks);assert.equal(meta.best,high)
- finite();mainPage();resetGame(true);frames(2)
+ finite();mainPage();resetGame(true);startRunAfterBriefing();frames(2)
  enemies[0].x=20;enemies[0].z=30;animate(enemies[0],.2,0,0)
  sendRide();assert(ride?.alive);let dir=targetPoint(ride).sub(gameCam.position).normalize(),hit=trace(gameCam.position,dir,56)
  assert.equal(hit.part,'bike');damage(hit.hit,36);frames(29);assert(ride.bike.rotation.z>.91);frames(132);assert(!ride)
- finite();console.log('Menü, alışveriş, kısayollar, kurye ve yeniden başlatma geçti.')
+ finite();console.log('Menü, brifing, cephane mağazası, kısayollar, kurye ve yeniden başlatma geçti.')
 }
 {
  let html=fs.readFileSync(documentPath,'utf8')
  assert(!html.includes('src="game.js"'));assert(!html.includes('src="https:'))
- for(let id of ['start','sandbox','radar','overlay','quick','iconStyles','view','hit','reticle','error'])assert(html.includes('id="'+id+'"'))
+ assert(html.includes('Hırt Must Die')||html.includes('HIRT'))
+ assert(!/SON TENEFFÜS/i.test(html),'Old title SON TENEFFÜS must be removed')
+ for(let id of ['start','sandbox','radar','overlay','quick','iconStyles','view','hit','reticle','error','bossBar','slowmoBanner','musicBtn','musicPill','coffeeSplash','slapFlash','kickBadge','vergilFx','timeFreezeFx','timeFreezeBanner'])assert(html.includes('id="'+id+'"'),'Missing DOM id: '+id)
+ assert.equal(Object.keys(clips).length,Object.keys(words).length)
  for(let name of Object.keys(words)){
  let data=clips[name];assert.ok(data)
  let b=Buffer.from(data.split(',')[1],'base64')
@@ -140,6 +390,15 @@ assert.equal(fails.length,0);console.log('208 rota geçti.')
  }
  assert.equal(i,b.length);assert(count>14)
  console.log(name,count,'MP3')
+ }else if(b[0]===255&&(b[1]&0xfe)===242){
+ let i=0,count=0
+ while(i<b.length){
+ let n=b[i+2],r=[22050,24000,16000][(n>>2)&3],kbps=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160][n>>4]
+ assert(b[i]===255&&(b[i+1]&0xfe)===242)
+ i+=Math.floor(72000*kbps/r)+((n>>1)&1);count++
+ }
+ assert.equal(i,b.length);assert(count>14)
+ console.log(name,count,'MP3-MPEG2')
  }else{
  let i=0
  while(i<b.length){
@@ -153,27 +412,31 @@ assert.equal(fails.length,0);console.log('208 rota geçti.')
  assert.equal(i,b.length);console.log(name,'Ogg')
  }
  }
- assert.equal(icons.length,24)
+ assert.equal(icons.length,35)
  console.log("Paket ve ses kontrolleri geçti.")
 }
 
 {
- resetGame()
- let marks=meta.marks,cleared=0,hasBoss=false
+ resetGame();startRunAfterBriefing()
+ let marks=meta.marks,cleared=0,hasBoss=false,cajunWaves=[]
  for(let i=0;i<5;i++){
  if(i)startWave()
  assert.equal(wave,i+1)
- for(let j=0;j<1400&&(active||P.cards||orbs.length);j++){
+ assert.equal(total,50+i*20)
+ let sawCajun=false
+ for(let j=0;j<2400&&(active||P.cards||orbs.length);j++){
  if(mode==='cards'){$('i0').click();continue}
  assert.equal(mode,'play')
  tick(.02)
  for(let e of enemies)if(canTarget(e)){
  if(e.boss)hasBoss=true
- damage(e,2000,true)
+ if(e.role==='cajun')sawCajun=true
+ damage(e,3000,true)
  }
  }
+ if(sawCajun)cajunWaves.push(i+1)
  assert(!active&&orbs.length===0);assert.equal(waveKills,total);cleared++
  }
- assert.equal(cleared,5);assert(hasBoss);assert.equal(meta.marks,marks+5)
- console.log('5 dalga, ilk bölüm sonu düşmanı, kart ve rozet kontrolleri geçti.')
+ assert.equal(cleared,5);assert(hasBoss);assert.deepEqual(cajunWaves,[3]);assert.equal(meta.marks,marks+5)
+ console.log('5 dalga (50->130), 3. dalga Cajun Tank, 5. dalga Boss, kart ve rozet kontrolleri geçti.')
 }
