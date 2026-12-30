@@ -1,4 +1,4 @@
-# Son Teneffüs · Erzincan Dörtyol
+# Hırt Must Die
 
 Tek oyunculu, Türkçe bir Three.js FPS oyunu. WebGL 2 destekli bir masaüstü tarayıcısında **Dortyol.html** dosyasını çift tıklayarak aç. Kaynak pakette de **dist/index.html** hazır. Oynamak için internet, Node.js, API anahtarı veya sunucu gerekmiyor.
 
